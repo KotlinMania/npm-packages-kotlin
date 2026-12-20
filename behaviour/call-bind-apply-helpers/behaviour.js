@@ -1,0 +1,10 @@
+'use strict';
+var aid = require('./aid/show'), callBind = require('call-bind-apply-helpers');
+var $call = require('call-bind-apply-helpers/functionCall'), $apply = require('call-bind-apply-helpers/functionApply'), $reflect = require('call-bind-apply-helpers/reflectApply'), $actual = require('call-bind-apply-helpers/actualApply'), applyBind = require('call-bind-apply-helpers/applyBind');
+var who = { who: 1 }, f = function (a, b) { return [this === undefined ? 'no this' : this, a, b, arguments.length]; };
+aid.probe('the functions', function () { return [$call === Function.prototype.call, $apply === Function.prototype.apply, $reflect === Reflect.apply, typeof $actual, typeof applyBind]; });
+aid.table('callBind', callBind, [[[undefined]], [[null]], [[1]], [['x']], [[{}]], [[[]]], [[/a/]], [[]], []]);
+var forms = { f: callBind([f]), withThis: callBind([f, who]), withOne: callBind([f, who, 1]), withTwo: callBind([f, who, 1, 2]) };
+Object.keys(forms).forEach(function (k) { aid.probe(k, function () { return [forms[k].name, forms[k].length]; }); aid.table(k, forms[k], [[], [who], [who, 3], [3, 4, 5]], { other: true }); });
+aid.table('actualApply', $actual, [[f, who, [1, 2, 3]], [f, undefined, []], [f, 1, { length: 2, 0: 'a' }], [f, who, 1], [1, who, []]]);
+aid.table('applyBind', applyBind, [[f, who, [1, 2]], [f, 1, []]], f);

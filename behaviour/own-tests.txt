@@ -1,0 +1,17 @@
+# The tests a package carries that run here: package | files. `mocha` before the files sets up its functions.
+# The others need more than `tape` or `assert`: call-bind-apply-helpers, get-intrinsic and math-intrinsics (packages that
+# nothing else uses), retry and wordwrap (Node's files and timers), function-bind (its tests compile text with `Function`).
+# Those packages have a behaviour program instead. Three files of fast-uri are left out: security, security-normalization
+# and host-delimiter-security need Node's `URL`, which the translation does not have and stops on by name.
+dunder-proto | test/index.js
+es-define-property | test/index.js
+es-errors | test/index.js
+es-object-atoms | test/index.js
+es-set-tostringtag | test/index.js
+get-proto | test/index.js
+gopd | test/index.js
+has-symbols | test/index.js
+has-tostringtag | test/index.js
+json-schema-traverse | mocha spec/index.spec.js
+minimist | test/all_bool.js test/bool.js test/dash.js test/default_bool.js test/dotted.js test/kv_short.js test/long.js test/num.js test/parse.js test/parse_modified.js test/proto.js test/short.js test/stop_early.js test/unknown.js test/whitespace.js
+fast-uri | test/component-safe-serialization.test.js test/equal.test.js test/ipv6-canonical.test.js test/ipv6-validation.test.js test/malformed-percent.test.js test/malformed-urn.test.js test/parse.test.js test/query-fragment-normalization.test.js test/relative-normalization-security.test.js test/reserved-path-normalization.test.js test/resolve.test.js test/rfc-3986.test.js test/scheme-validation.test.js test/serialize.test.js test/uri-js-compatibility.test.js test/uri-js.test.js test/urn-full-input.test.js test/util.test.js test/websocket-query-preservation.test.js

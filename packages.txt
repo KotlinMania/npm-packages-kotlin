@@ -1,3 +1,6 @@
-# package | upstream folder | options for run-typed.ts
+# package | options for run-typed.ts, or for run-js.ts where the package is plain JavaScript
 neverthrow |
 uuid | --use md5.ts=md5-browser.ts,sha1.ts=sha1-browser.ts --skip uuid-bin.ts,rng-browser.ts,native-browser.ts --absent randomUUID
+get-intrinsic | --without AggregateError,ArrayBuffer,Atomics,BigInt,BigInt64Array,BigUint64Array,DataView,FinalizationRegistry,Float16Array,Float32Array,Float64Array,Int16Array,Int32Array,Int8Array,Promise,Proxy,SharedArrayBuffer,Uint16Array,Uint32Array,Uint8ClampedArray,WeakRef
+lodash | --text --without ArrayBuffer,Buffer,DataView,Promise,process
+semver | --without process

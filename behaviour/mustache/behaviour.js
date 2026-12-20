@@ -1,0 +1,13 @@
+'use strict';
+var aid = require('./aid/show'), m = require('mustache');
+var view = { name: '<b>Chris</b>', n: 0, empty: '', no: false, nil: null, yes: true, list: [{ v: 1 }, { v: 2 }], names: ['a', 'b'], deep: { a: { b: 'c' } }, fn: function () { return 'called ' + this.n; }, wrap: function () { return function (text, render) { return '[' + render(text) + ']'; }; }, price: 1.5, undef: undefined, obj: { name: 'inner' }, zero: [0, ''], 'a.b': 'dotted', str: 'text' };
+var partials = { p: 'P({{name}})\nline2\n', rec: '{{v}}{{#kids}}<{{>rec}}>{{/kids}}', ind: '  x\n{{v}}\n' };
+['', 'plain', 'Hi {{name}} {{{name}}} {{&name}}', '{{n}}|{{empty}}|{{no}}|{{nil}}|{{missing}}|{{undef}}', '{{#list}}{{v}},{{/list}}', '{{#names}}({{.}}){{/names}}', '{{^no}}inverted{{/no}}{{^list}}x{{/list}}{{^nil}}y{{/nil}}', '{{deep.a.b}} {{deep.a.c}} {{deep.x.y}} {{a.b}}', '{{#deep}}{{#a}}{{b}}{{name}}{{/a}}{{/deep}}', '{{fn}} {{#fn}}s{{/fn}}', '{{#wrap}}hi {{name}}{{/wrap}}', '{{! comment }}a{{!multi\nline}}b', '{{=<% %>=}}<% name %>{{name}}<%={{ }}=%>{{str}}', '{{> p}}', 'a\n  {{> p}}\nb', '{{> none}}', '{{#yes}}\nstandalone\n{{/yes}}\nend', '  {{#yes}}  \n x\n  {{/yes}}  \n', '{{#obj}}{{name}}{{price}}{{/obj}}', '{{#str}}{{length}}{{.}}{{/str}}', '{{#zero}}[{{.}}]{{/zero}}', '{{#list}}', '{{/list}}', '{{#a}}{{/b}}', '{{name', '{{{name}}', '{{=x=}}', '{{names.length}} {{str.length}} {{price.toFixed}}', '{{ name }}{{  str  }}', '{{#names}}{{> ind}}{{/names}}', 'line\r\n{{#yes}}\r\nx\r\n{{/yes}}\r\n'].forEach(function (t) {
+  aid.probe('render ' + aid.show(t), function () { return m.render(t, view, partials); });
+  aid.probe('parse ' + aid.show(t), function () { return m.parse(t); });
+});
+aid.probe('recursive', function () { return m.render('{{>rec}}', { v: 1, kids: [{ v: 2, kids: [{ v: 3, kids: [] }] }, { v: 4, kids: false }] }, partials); });
+aid.probe('partial function', function () { return m.render('{{>x}}', view, function (n) { return n + '-{{str}}'; }); });
+aid.probe('tags and escape', function () { return [m.render('<%name%> {{name}}', view, {}, ['<%', '%>']), m.render('[[name]]', view, {}, { tags: ['[[', ']]'], escape: function (v) { return v.toUpperCase(); } }), m.escape('&<>"\'/`=')]; });
+aid.probe('writer', function () { var w = new m.Writer(), s = new m.Scanner('a b'), c = new m.Context({ a: 1 }, new m.Context({ b: { c: 2 } })); m.clearCache(); return [w.render('{{str}}', view), s.scan(/a/), s.scanUntil(/b/), s.eos(), s.tail, c.lookup('a'), c.lookup('b.c'), c.lookup('d'), m.name, m.version, m.tags]; });
+aid.probe('bad template', function () { return m.render(12, {}); }); aid.probe('bad tags', function () { return m.parse('x', 'a b c'); });
