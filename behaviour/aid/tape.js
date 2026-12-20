@@ -64,7 +64,11 @@ run.assert = assert;
 /** What a test for mocha expects to find. */
 var before = [];
 run.mocha = function () {
-  globalThis.describe = function (name, f) { print('# ' + name); var n = before.length; f(); before.length = n; };
+  var after = [];
+  globalThis.describe = function (name, f) { print('# ' + name); var n = before.length, m = after.length; f(); before.length = n; after.splice(m).forEach(function (g) { g(); }); };
+  // the tests of a group run as they are read, so what is to come before them can run at once
+  globalThis.before = function (f) { f(); };
+  globalThis.after = function (f) { after.push(f); };
   globalThis.beforeEach = function (f) { before.push(f); };
   globalThis.it = function (name, f) { print('# it ' + name); before.forEach(function (b) { b(); }); try { f(); } catch (e) { say(false, 'threw ' + show(e), name); } };
 };

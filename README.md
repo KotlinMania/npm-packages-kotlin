@@ -11,11 +11,48 @@ A port is made by two translators and no hand edits:
    a `js::Value`. What either has no rule for it refuses, with the file and line; it never fills anything in.
 2. Rust to Kotlin, with `rust-kotlin.kexe`. `neverthrow` and `uuid` go through it, and the Kotlin does not compile yet.
 
-One piece is written by hand: `rust/js-value` in ast-transpiler, about 3,200 lines that are JavaScript's own values,
-operators and built-in objects. It keeps `undefined` and `null` apart, and a program that touches something it does not
-have stops and names it (`js-value has no Promise`).
+Two pieces are written by hand, both in ast-transpiler:
+
+- `rust/js-value`, about 3,200 lines that are JavaScript's own values, operators and built-in objects. It keeps
+  `undefined` and `null` apart, and a program that touches something it does not have stops and names it (`js-value has
+  no Promise`).
+- `rust/js-host`, about 1,000 lines that join the names of Node's modules to KotlinMania libraries. Nothing of Node is in
+  it, and no npm package.
 
 There is no Kotlin here yet. A port's folder arrives with its Kotlin and the upstream licence.
+
+## Node's modules
+
+Node is only what the output is compared with. A package that asks for one of Node's modules gets a KotlinMania library.
+In Rust that is the crate the library is a port of, at the same version; in Kotlin, `rust-kotlin.kexe` turns the same
+imports into the library's (`io.github.kotlinmania.ring.hmac` and so on), taken from Maven Local.
+
+| What a package asks for | What answers |
+|---|---|
+| `crypto`: HMAC, signatures, reading keys | ring-kotlin (`ring` 0.17.14), pem-kotlin (`pem` 4.0.0), untrusted-kotlin (`untrusted` 0.9.0) |
+| `crypto.timingSafeEqual` | constant-time-eq-kotlin (`constant_time_eq` 0.3.1) |
+| base64 in `buffer` | base64-kotlin (`base64` 0.22.1) |
+| `URL` | url-kotlin (`url` 2.5.8) |
+| `path.extname`, `process.env` and the like | rust-lang-kotlin (Rust's standard library) |
+| hexadecimal text, `util.inherits`, `util.format`, the bare `Stream` class | no library matches; a few lines in `js-host` |
+| `events`, the rest of `stream`, `util.inspect`, `assert` | no library matches yet; a package that uses them stops by name |
+
+What `js-host` is not sure of stops the program and is never an error the package could catch. `jsonwebtoken` takes a key
+that cannot be read for a password, so a key that Node reads and this does not must not look unreadable. RSA keys under
+2,048 bits, RSA with SHA-1, P-521, a private key under a passphrase and PEM text that is not laid out plainly all stop.
+
+The Kotlin of `js-value` and `js-host` does not compile yet (2,327 errors on the JVM, 2026-12-19). A small Kotlin program
+that uses the libraries straight from Maven Local shows where they stand:
+
+| | JVM | macOS | JavaScript |
+|---|---|---|---|
+| HMAC, ring-kotlin 0.2.0 | right | right | right |
+| ECDSA P-256, ring-kotlin 0.2.0 | right | right | Node crashes in the library's addon |
+| RSA, ring-kotlin 0.2.0 | not in the published files | not in the published files | not in the published files |
+| PEM, base64, comparing in constant time | right | right | right |
+| `URL`, url-kotlin 0.2.1 | right, with serde-kotlin's missing macro libraries left out | not run | not run |
+
+ring-kotlin has RSA in its source, in the feature `alloc`, and 0.2.0 was published without that feature.
 
 ## Where each package stands
 
@@ -47,24 +84,26 @@ A package with refusals is not finished, whatever the compiler says of the part 
 
 ### Published as plain JavaScript
 
-72 packages, two of them in two versions, so 74 folders. Measured 2026-12-19 with ast-transpiler `fc14aac`, Node 22.23.2
+72 packages, two of them in two versions, so 74 folders. Measured 2026-12-19 with ast-transpiler `676f80d`, Node 22.23.2
 and Rust 1.99.0.
 
-42 print the same lines as the untouched original does in Node, from a program in `behaviour/` and, where they can run
+49 print the same lines as the untouched original does in Node, from a program in `behaviour/` and, where they can run
 here, from the tests the package carries:
 
 | Package | Version | Lines compared | The package's own checks among them |
 |---|---|---|---|
 | asynckit | 0.4.0 | 62 |  |
 | at-least-node | 1.0.0 | 14 |  |
+| buffer-equal-constant-time | 1.0.1 | 25 | 6 |
 | call-bind-apply-helpers | 1.0.2 | 37 |  |
 | dunder-proto | 1.0.1 | 24 | 21 |
+| ecdsa-sig-formatter | 1.0.11 | 705 |  |
 | es-define-property | 1.0.1 | 7 | 5 |
 | es-errors | 1.3.0 | 7 | 5 |
 | es-object-atoms | 1.1.2 | 18 | 16 |
 | es-set-tostringtag | 2.1.0 | 14 | 11 |
 | fast-deep-equal | 3.1.3 | 3,364 |  |
-| fast-uri | 3.1.9 | 1,567 | 1,453 |
+| fast-uri | 3.1.9 | 5,808 | 2,058 |
 | function-bind | 1.1.2 | 9 |  |
 | get-intrinsic | 1.3.0 | 152 |  |
 | get-proto | 1.0.1 | 25 | 21 |
@@ -75,6 +114,10 @@ here, from the tests the package carries:
 | is-retry-allowed | 2.2.0 | 35 |  |
 | js-yaml | 4.3.3 | 1,349 |  |
 | json-schema-traverse | 1.0.0 | 25 | 10 |
+| jsonwebtoken | 9.0.3 | 335 |  |
+| jwa | 2.0.1 | 553 |  |
+| jws | 4.0.1 | 3,325 |  |
+| lodash | 4.18.1 | 2,281 |  |
 | lodash.includes | 4.3.0 | 1,984 |  |
 | lodash.isboolean | 3.0.3 | 56 |  |
 | lodash.isinteger | 4.0.4 | 56 |  |
@@ -82,33 +125,36 @@ here, from the tests the package carries:
 | lodash.isplainobject | 4.0.6 | 56 |  |
 | lodash.isstring | 4.0.1 | 56 |  |
 | lodash.once | 4.1.1 | 50 |  |
-| lodash | 4.18.1 | 2,281 |  |
 | math-intrinsics | 1.1.0 | 4,493 |  |
 | mime-db | 1.52.0 | 2,279 |  |
+| mime-types | 2.1.35 | 3,537 |  |
 | minimist | 1.2.8 | 229 | 153 |
 | ms | 2.1.3 | 1,006 |  |
 | mustache | 4.2.0 | 68 |  |
 | neo-async | 2.6.2 | 2,359 |  |
 | retry | 0.12.0 | 26 |  |
+| safe-buffer | 5.2.1 | 1,242 |  |
 | semver | 7.8.6 | 24,108 |  |
 | source-map | 0.6.1 | 20 |  |
-| strip-bom | 5.0.0 | 14 |  |
 | strip-bom | 4.0.0 | 14 |  |
+| strip-bom | 5.0.0 | 14 |  |
 | universalify | 2.0.1 | 2 |  |
 | validator | 13.15.35 | 245 |  |
 | wordwrap | 1.0.0 | 404 |  |
 
-The other 32:
+Beside these lines are 223 random signatures (ECDSA and PSS). They differ on every run, so Node verifies each one instead.
+
+The other 25:
 
 - `types-node` and `undici-types` hold only type declarations.
 - `formdata-polyfill` translates and compiles. It has not been compared: it needs `Blob` and `File`.
-- `axios-retry` waits for `babel-runtime`, and `ecdsa-sig-formatter` for `safe-buffer`.
-- 27 are refused. 24 of them need one of Node's own modules, which has no port yet: `buffer`, `crypto`, `events`, `fs`,
-  `path`, `stream`, `util` and others. They are adm-zip, argparse, axios, buffer-equal-constant-time, combined-stream,
-  cryptr, debug, delayed-stream, follow-redirects, form-data, fs-extra, graceful-fs, handlebars, jsonfile, jsonwebtoken,
-  jwa, jws, mime-types, node-domexception, proper-lockfile, require-from-string, safe-buffer, signal-exit and tmp. The
-  other three, babel-runtime, fetch-blob and node-fetch, are ES modules, whose imports there is no rule for yet. Several
-  of the 27 also use `async`, generators or a class that extends another, which have no rule either.
+- `axios-retry` waits for `babel-runtime`.
+- `delayed-stream` and `combined-stream` translate and compile, and stop by name at the first stream.
+- 19 are refused: adm-zip, argparse, axios, cryptr, debug, follow-redirects, form-data, fs-extra, graceful-fs, handlebars,
+  jsonfile, node-domexception, proper-lockfile, require-from-string, signal-exit and tmp, which need `fs`, `zlib`, `os`,
+  `http`, `events`, `assert` and others, and babel-runtime, fetch-blob and node-fetch, which are ES modules, whose imports
+  there is no rule for yet. Several also use `async`, generators or a class that extends another, which have no rule
+  either. `handlebars` and `require-from-string` make new code from text while they run, which a translation cannot do.
 
 The layer and the printer are also held against the official JavaScript conformance tests
 ([test262](https://github.com/tc39/test262) at `2d7b22a`), over the parts of the language that are in reach. A test counts
@@ -136,10 +182,11 @@ In a package published as plain JavaScript:
 
 - The last digit of `Math.pow` can differ. The standard leaves it to the engine.
 - Local time is known only for `TZ=UTC`; any other time zone stops by name.
-- `fast-uri` stops by name on a host with `%` or a letter outside ASCII, where it asks Node's `URL`.
+- `URL` follows a newer Unicode version than Node 22 does. A host with a letter outside the writing systems that both were
+  seen to treat alike stops by name, and so do the few forms of address where Node departs from the URL Standard.
 - A function has its source text only where the package is translated with `--text`. `lodash` is, because it compares the
   text of constructors.
-- `get-intrinsic`, `lodash` and `semver` look whether the host has certain objects. They are told it has none of those
+- `get-intrinsic` and `lodash` look whether the host has certain objects. They are told it has none of those
   named in `packages.txt`, and take the path they have for such a host. That holds for the whole program.
 - An error that shows a function without its text says `function`.
 
@@ -170,4 +217,5 @@ tools/compare-untyped.sh semver lodash
 ```
 
 It runs `behaviour/<package>/behaviour.js` and the package's own tests listed in `behaviour/own-tests.txt`. A package
-counts as the same only if both sides finished and Node itself passed every one of those tests.
+counts as the same only if both sides finished and Node itself passed every one of those tests. The keys it signs with are
+made for each run by `tools/keys.cjs` under `tmp/`, and none is ever tracked.
