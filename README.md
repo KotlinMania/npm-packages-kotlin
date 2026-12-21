@@ -1,7 +1,9 @@
 # npm-packages-kotlin
 
-Kotlin Multiplatform ports of the npm packages that the Microsoft 365 Agents Toolkit's installer reaches: 86 packages,
-one folder each, in one repository. They replace the hand-written stand-ins under the Azure, MSAL and Teams SDK ports.
+Kotlin Multiplatform ports of the npm packages that the Microsoft 365 Agents Toolkit's installer reaches and that no
+KotlinMania library does the job of, one folder each, in one repository. They replace the hand-written stand-ins under
+the Azure, MSAL and Teams SDK ports. Where a KotlinMania library does a package's job, the SDK ports use the library
+instead ([What answers each package](#what-answers-each-package)).
 
 A port is made by two translators and no hand edits:
 
@@ -54,7 +56,127 @@ that uses the libraries straight from Maven Local shows where they stand:
 
 ring-kotlin has RSA in its source, in the feature `alloc`, and 0.2.0 was published without that feature.
 
+## What answers each package
+
+Where a KotlinMania library does a package's job, the SDK ports use the library and the package is not ported. Of the
+88 packages the installer reaches, a library answers 17 that the SDKs import, and the 46 that only those need go
+with them. 23 are still ported: the 10 that no library does the job of, and the 13 they need. Two hold only
+types.
+
+Node is still what the result is compared with. Where the library does not do what the package does, the join stops by
+name; it never gives a different answer. Nothing joins an SDK's import to a library yet: `run-typed.ts` translates one
+package at a time.
+
+### A library answers these
+
+| Package | What answers it | In Maven Local | Where it differs from the package |
+|---|---|---|---|
+| adm-zip | zip-kotlin (`zip` 2.4.2), flate2-kotlin | zip-kotlin not there |  |
+| axios | reqwest-kotlin (`reqwest` 0.12.28) | 0.1.0-SNAPSHOT, and its jar is empty |  |
+| axios-retry | reqwest-kotlin (`reqwest::retry`) | 0.1.0-SNAPSHOT, and its jar is empty | teamsfx-core waits 2^n × 100 ms between tries, and up to a fifth more at random (`exponentialDelay`); `reqwest::retry` tries again at once |
+| form-data | reqwest-kotlin (`multipart`), mime-guess-kotlin (`mime_guess` 2.0.5) | reqwest-kotlin empty; mime-guess-kotlin 0.1.1 complete |  |
+| fs-extra | rust-lang-kotlin (`std::fs`), walkdir-kotlin (`walkdir` 2.5.0), serde-json-kotlin | walkdir-kotlin not there; serde-json-kotlin 0.2.0 has four versions missing under it |  |
+| graceful-fs | rust-lang-kotlin (`std::fs`) | 0.6.3, complete | asked for by fs-extra and proper-lockfile |
+| https-proxy-agent | reqwest-kotlin (`Proxy`) | 0.1.0-SNAPSHOT, and its jar is empty |  |
+| js-yaml | serde-yaml-kotlin (`serde_yaml` 0.9.34) | not there | js-yaml reads timestamps as dates and applies `<<` merge keys; `serde_yaml` reads timestamps as text and applies merge keys only when asked (`Value::apply_merge`) |
+| jsonwebtoken | JWT-Kotlin (`jwt-kmp`), with ring-kotlin for RSA | jwt-kmp 0.3.1 has two versions missing under it | JWT-Kotlin signs with HMAC only, and msal-node signs RS256 or PS256; ring-kotlin has RSA in its feature `alloc`, and 0.2.0 was published without it |
+| neverthrow | rust-lang-kotlin (`Result`) | 0.6.3, complete | the translator has no rules yet for `isOk`, `andThen` and the rest |
+| node-fetch | reqwest-kotlin | 0.1.0-SNAPSHOT, and its jar is empty |  |
+| semver | semver-kotlin (`semver` 1.0.27) | 0.1.1, three versions missing under it | npm's ranges take `\|\|`, hyphen ranges and comparators separated by spaces, and the crate does not; it has no `coerce` (14 calls in teamsfx-core) and no `v` before a version |
+| strip-bom@4 | rust-lang-kotlin (`str::strip_prefix`) | 0.6.3, complete |  |
+| strip-bom@5 | rust-lang-kotlin (`str::strip_prefix`) | 0.6.3, complete |  |
+| tmp | tempfile-kotlin (`tempfile` 3.27.0) | not there |  |
+| uuid | uuid-kotlin (`uuid` 1.20.0) | not there |  |
+| validator | uuid-kotlin (`uuid` 1.20.0) | not there | teamsfx-core uses only `isUUID`, which takes the 36-character form with version 1 to 8 and the RFC variant, or the nil or max UUID; `uuid` reads any version and more forms, so the join checks those first |
+
+### No library does the job of these
+
+| Package | Why it is still ported |
+|---|---|
+| @feathersjs/hooks | no library composes hooks |
+| @microsoft/app-manifest | Microsoft's own Toolkit package |
+| ajv | no library checks a value against a JSON Schema (schemars-kotlin writes schemas) |
+| cryptr | it encrypts with AES-256-GCM and a 16-byte IV, and ring-kotlin takes 12-byte nonces only; values the Node Toolkit encrypted must still decrypt |
+| handlebars | no library for these templates |
+| lodash | no library does `cloneDeep`, `merge`, `camelCase` and the rest on JavaScript values |
+| mustache | no library for these templates |
+| proper-lockfile | no library takes the same locks, and the Node Toolkit takes them on the same files |
+| typedi | no library is a container of services |
+| yaml | teamsfx-core edits `m365agents.yml` with `parseDocument` and writes it back with its comments; `serde_yaml` drops them |
+
+| What a kept port needs | Asked for by |
+|---|---|
+| ajv-draft-04 | ajv |
+| ajv-formats | ajv |
+| fast-deep-equal | ajv |
+| fast-uri | ajv |
+| json-schema-traverse | ajv |
+| minimist | handlebars |
+| neo-async | handlebars |
+| reflect-metadata | typedi |
+| require-from-string | ajv |
+| retry | proper-lockfile |
+| signal-exit | proper-lockfile |
+| source-map | handlebars |
+| wordwrap | handlebars |
+
+### Needed only by a package a library answers
+
+| Package | Asked for by |
+|---|---|
+| @babel/runtime | axios-retry |
+| agent-base | https-proxy-agent |
+| argparse | js-yaml |
+| asynckit | form-data |
+| at-least-node | fs-extra |
+| buffer-equal-constant-time | jsonwebtoken |
+| call-bind-apply-helpers | form-data |
+| combined-stream | form-data |
+| data-uri-to-buffer | node-fetch |
+| debug | https-proxy-agent, follow-redirects |
+| delayed-stream | form-data |
+| dunder-proto | form-data |
+| ecdsa-sig-formatter | jsonwebtoken |
+| es-define-property | form-data |
+| es-errors | form-data |
+| es-object-atoms | form-data |
+| es-set-tostringtag | form-data |
+| fetch-blob | node-fetch |
+| follow-redirects | axios |
+| formdata-polyfill | node-fetch |
+| function-bind | form-data |
+| get-intrinsic | form-data |
+| get-proto | form-data |
+| gopd | form-data |
+| has-symbols | form-data |
+| has-tostringtag | form-data |
+| hasown | form-data |
+| is-retry-allowed | axios-retry |
+| jsonfile | fs-extra |
+| jwa | jsonwebtoken |
+| jws | jsonwebtoken |
+| lodash.includes | jsonwebtoken |
+| lodash.isboolean | jsonwebtoken |
+| lodash.isinteger | jsonwebtoken |
+| lodash.isnumber | jsonwebtoken |
+| lodash.isplainobject | jsonwebtoken |
+| lodash.isstring | jsonwebtoken |
+| lodash.once | jsonwebtoken |
+| math-intrinsics | form-data |
+| mime-db | form-data |
+| mime-types | form-data |
+| ms | jsonwebtoken, debug |
+| node-domexception | node-fetch |
+| safe-buffer | jsonwebtoken |
+| universalify | fs-extra |
+| web-streams-polyfill | node-fetch |
+
+`@types/node` and `undici-types` hold only types.
+
 ## Where each package stands
+
+This is the Rust stage of every package, also of those a library now answers: their programs in `behaviour/` stay, to
+compare what the library gives with Node.
 
 ### Published with TypeScript source
 
