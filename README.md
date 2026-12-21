@@ -43,18 +43,20 @@ What `js-host` is not sure of stops the program and is never an error the packag
 that cannot be read for a password, so a key that Node reads and this does not must not look unreadable. RSA keys under
 2,048 bits, RSA with SHA-1, P-521, a private key under a passphrase and PEM text that is not laid out plainly all stop.
 
-The Kotlin of `js-value` and `js-host` does not compile yet (2,327 errors on the JVM, 2026-12-19). A small Kotlin program
-that uses the libraries straight from Maven Local shows where they stand:
+The Kotlin of `js-value` and `js-host` does not compile yet: 2,271 errors on the JVM with rust-kotlin `aa62d4e`
+(2026-12-20), most of them from the translator. A small Kotlin program that uses the libraries straight from Maven Local
+shows where they stand:
 
 | | JVM | macOS | JavaScript |
 |---|---|---|---|
-| HMAC, ring-kotlin 0.2.0 | right | right | right |
-| ECDSA P-256, ring-kotlin 0.2.0 | right | right | Node crashes in the library's addon |
-| RSA, ring-kotlin 0.2.0 | not in the published files | not in the published files | not in the published files |
-| PEM, base64, comparing in constant time | right | right | right |
-| `URL`, url-kotlin 0.2.1 | right, with serde-kotlin's missing macro libraries left out | not run | not run |
+| HMAC, ring-kotlin 0.3.0 | right | right | right |
+| RSA signing, PKCS#1 and PSS with SHA-256, ring-kotlin 0.3.0 | Node accepts both | Node accepts both | Node crashes in the library's addon |
+| ECDSA P-256 signing, ring-kotlin 0.3.0 | Node accepts it | Node accepts it | Node crashes in the library's addon |
+| PEM, base64, comparing in constant time | right | right | right with the same versions on 2026-12-19 |
+| `URL`, url-kotlin 0.2.3 | resolves completely; 0.2.1 was right | not run | not run |
 
-ring-kotlin has RSA in its source, in the feature `alloc`, and 0.2.0 was published without that feature.
+On JavaScript, Node 22 and Node 24 stop with a segmentation fault in the addon's `LIMBS_shl_mod`, which is handed
+0x12080 for an address, at the first RSA or ECDSA operation; HMAC and random bytes before it are right.
 
 ## What answers each package
 
@@ -72,16 +74,16 @@ package at a time.
 | Package | What answers it | In Maven Local | Where it differs from the package |
 |---|---|---|---|
 | adm-zip | zip-kotlin (`zip` 2.4.2), flate2-kotlin | zip-kotlin not there |  |
-| axios | reqwest-kotlin (`reqwest` 0.12.28) | 0.1.0-SNAPSHOT, and its jar is empty |  |
-| axios-retry | reqwest-kotlin (`reqwest::retry`) | 0.1.0-SNAPSHOT, and its jar is empty | teamsfx-core waits 2^n × 100 ms between tries, and up to a fifth more at random (`exponentialDelay`); `reqwest::retry` tries again at once |
-| form-data | reqwest-kotlin (`multipart`), mime-guess-kotlin (`mime_guess` 2.0.5) | reqwest-kotlin empty; mime-guess-kotlin 0.1.1 complete |  |
+| axios | reqwest-kotlin (`reqwest` 0.12.28) | 0.1.0-SNAPSHOT; it lists no KotlinMania library under it |  |
+| axios-retry | reqwest-kotlin (`reqwest::retry`) | 0.1.0-SNAPSHOT; it lists no KotlinMania library under it | teamsfx-core waits 2^n × 100 ms between tries, and up to a fifth more at random (`exponentialDelay`); `reqwest::retry` tries again at once |
+| form-data | reqwest-kotlin (`multipart`), mime-guess-kotlin (`mime_guess` 2.0.5) | reqwest-kotlin 0.1.0-SNAPSHOT; mime-guess-kotlin 0.1.1 complete |  |
 | fs-extra | rust-lang-kotlin (`std::fs`), walkdir-kotlin (`walkdir` 2.5.0), serde-json-kotlin | walkdir-kotlin not there; serde-json-kotlin 0.2.0 has four versions missing under it |  |
 | graceful-fs | rust-lang-kotlin (`std::fs`) | 0.6.3, complete | asked for by fs-extra and proper-lockfile |
-| https-proxy-agent | reqwest-kotlin (`Proxy`) | 0.1.0-SNAPSHOT, and its jar is empty |  |
+| https-proxy-agent | reqwest-kotlin (`Proxy`) | 0.1.0-SNAPSHOT; it lists no KotlinMania library under it |  |
 | js-yaml | serde-yaml-kotlin (`serde_yaml` 0.9.34) | not there | js-yaml reads timestamps as dates and applies `<<` merge keys; `serde_yaml` reads timestamps as text and applies merge keys only when asked (`Value::apply_merge`) |
-| jsonwebtoken | JWT-Kotlin (`jwt-kmp`), with ring-kotlin for RSA | jwt-kmp 0.3.1 has two versions missing under it | JWT-Kotlin signs with HMAC only, and msal-node signs RS256 or PS256; ring-kotlin has RSA in its feature `alloc`, and 0.2.0 was published without it |
+| jsonwebtoken | JWT-Kotlin (`jwt-kmp`), with ring-kotlin for RSA | jwt-kmp 0.3.1 has two versions missing under it | JWT-Kotlin signs with HMAC only, and msal-node signs RS256 or PS256; ring-kotlin 0.3.0 signs RS256 and PS256 on the JVM and macOS and crashes Node on JavaScript |
 | neverthrow | rust-lang-kotlin (`Result`) | 0.6.3, complete | the translator has no rules yet for `isOk`, `andThen` and the rest |
-| node-fetch | reqwest-kotlin | 0.1.0-SNAPSHOT, and its jar is empty |  |
+| node-fetch | reqwest-kotlin | 0.1.0-SNAPSHOT; it lists no KotlinMania library under it |  |
 | semver | semver-kotlin (`semver` 1.0.27) | 0.1.1, three versions missing under it | npm's ranges take `\|\|`, hyphen ranges and comparators separated by spaces, and the crate does not; it has no `coerce` (14 calls in teamsfx-core) and no `v` before a version |
 | strip-bom@4 | rust-lang-kotlin (`str::strip_prefix`) | 0.6.3, complete |  |
 | strip-bom@5 | rust-lang-kotlin (`str::strip_prefix`) | 0.6.3, complete |  |
