@@ -18,7 +18,7 @@ Two pieces are written by hand, both in ast-transpiler:
 - `rust/js-value`, about 3,200 lines that are JavaScript's own values, operators and built-in objects. It keeps
   `undefined` and `null` apart, and a program that touches something it does not have stops and names it (`js-value has
   no Promise`).
-- `rust/js-host`, about 1,000 lines that join the names of Node's modules to KotlinMania libraries. Nothing of Node is in
+- `rust/js-host`, about 1,250 lines that join the names of Node's modules to KotlinMania libraries. Nothing of Node is in
   it, and no npm package.
 
 There is no Kotlin here yet. A port's folder arrives with its Kotlin and the upstream licence.
@@ -31,7 +31,8 @@ imports into the library's (`io.github.kotlinmania.ring.hmac` and so on), taken 
 
 | What a package asks for | What answers |
 |---|---|
-| `crypto`: HMAC, signatures, reading keys | ring-kotlin (`ring` 0.17.14), pem-kotlin (`pem` 4.0.0), untrusted-kotlin (`untrusted` 0.9.0) |
+| `crypto`: HMAC, signatures, reading keys, PBKDF2, random bytes | ring-kotlin (`ring` 0.17.14), pem-kotlin (`pem` 4.0.0), untrusted-kotlin (`untrusted` 0.9.0) |
+| `crypto`: AES in GCM mode | `aes-gcm` 0.11.1, which no KotlinMania library is a port of yet; `ring` takes 12-byte nonces only, and `cryptr` encrypts with a 16-byte IV |
 | `crypto.timingSafeEqual` | constant-time-eq-kotlin (`constant_time_eq` 0.3.1) |
 | base64 in `buffer` | base64-kotlin (`base64` 0.22.1) |
 | `URL` | url-kotlin (`url` 2.5.8) |
@@ -42,6 +43,9 @@ imports into the library's (`io.github.kotlinmania.ring.hmac` and so on), taken 
 What `js-host` is not sure of stops the program and is never an error the package could catch. `jsonwebtoken` takes a key
 that cannot be read for a password, so a key that Node reads and this does not must not look unreadable. RSA keys under
 2,048 bits, RSA with SHA-1, P-521, a private key under a passphrase and PEM text that is not laid out plainly all stop.
+AES-GCM takes IVs of 12 and 16 bytes and tags of 16; other IVs and tags, and text out in an encoding that holds bytes
+back between calls, stop. `js-host`'s `examples/ciphers` holds it against Node: of 2,338 cases, 1,736 give what Node
+gives, 602 stop and none differs, and Node's `cryptr` opens the values it encrypts.
 
 The Kotlin of `js-value` and `js-host` does not compile yet: 2,271 errors on the JVM with rust-kotlin `aa62d4e`
 (2026-12-20), most of them from the translator. A small Kotlin program that uses the libraries straight from Maven Local
@@ -98,7 +102,7 @@ package at a time.
 | @feathersjs/hooks | no library composes hooks |
 | @microsoft/app-manifest | Microsoft's own Toolkit package |
 | ajv | no library checks a value against a JSON Schema (schemars-kotlin writes schemas) |
-| cryptr | it encrypts with AES-256-GCM and a 16-byte IV, and ring-kotlin takes 12-byte nonces only; values the Node Toolkit encrypted must still decrypt |
+| cryptr | no library does what it does with a secret: a key by PBKDF2, then AES-256-GCM with a 16-byte IV, which `js-host` answers with `aes-gcm` so that values the Node Toolkit encrypted still decrypt |
 | handlebars | no library for these templates |
 | lodash | no library does `cloneDeep`, `merge`, `camelCase` and the rest on JavaScript values |
 | mustache | no library for these templates |
